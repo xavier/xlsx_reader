@@ -153,6 +153,10 @@ defmodule XlsxReader.Parsers.StylesParser do
   end
 
   @impl Saxy.Handler
+  def handle_event(:start_element, {"x:" <> name, attributes}, %State{} = state),
+    do: handle_event(:start_element, {name, attributes}, state)
+
+  @impl Saxy.Handler
   def handle_event(:start_element, _element, %State{} = state) do
     {:ok, state}
   end
@@ -182,6 +186,10 @@ defmodule XlsxReader.Parsers.StylesParser do
   def handle_event(:end_element, "cellXfs", %State{} = state) do
     {:ok, %{state | expect_xfs: false}}
   end
+
+  @impl Saxy.Handler
+  def handle_event(:end_element, "x:" <> name, %State{} = state),
+    do: handle_event(:end_element, name, state)
 
   @impl Saxy.Handler
   def handle_event(:end_element, _name, %State{} = state) do
