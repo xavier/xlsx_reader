@@ -53,6 +53,10 @@ defmodule XlsxReader.Parsers.WorkbookParser do
   end
 
   @impl Saxy.Handler
+  def handle_event(:start_element, {"x:" <> name, attributes}, %Workbook{} = workbook),
+    do: handle_event(:start_element, {name, attributes}, workbook)
+
+  @impl Saxy.Handler
   def handle_event(:start_element, _element, %Workbook{} = workbook) do
     {:ok, workbook}
   end
@@ -61,6 +65,10 @@ defmodule XlsxReader.Parsers.WorkbookParser do
   def handle_event(:end_element, "sheets", %Workbook{} = workbook) do
     {:ok, %{workbook | sheets: Enum.reverse(workbook.sheets)}}
   end
+
+  @impl Saxy.Handler
+  def handle_event(:end_element, "x:" <> name, %Workbook{} = workbook),
+    do: handle_event(:end_element, name, workbook)
 
   @impl Saxy.Handler
   def handle_event(:end_element, _name, %Workbook{} = workbook) do

@@ -78,6 +78,63 @@ defmodule XlsxReaderTest do
                ["hyperlink", _]
              ] = sheet
     end
+
+    test "reads x-prefixed workbook, worksheet, and style elements" do
+      spreadsheet_ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+      relationship_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+      entries = [
+        {~c"[Content_Types].xml",
+         ~s(<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>)},
+        {~c"xl/workbook.xml",
+         """
+         <x:workbook xmlns:x="#{spreadsheet_ns}" xmlns:r="#{relationship_ns}"
+                     xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2014/revision">
+           <x:workbookPr date1904="0"/>
+           <x15:workbookPr date1904="1"/>
+           <x:sheets><x:sheet name="Prefixed" sheetId="1" r:id="rId1"/></x:sheets>
+         </x:workbook>
+         """},
+        {~c"xl/_rels/workbook.xml.rels",
+         """
+         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+           <Relationship Id="rId1" Type="#{relationship_ns}/worksheet" Target="worksheets/sheet1.xml"/>
+           <Relationship Id="rId2" Type="#{relationship_ns}/styles" Target="styles.xml"/>
+         </Relationships>
+         """},
+        {~c"xl/styles.xml",
+         """
+         <x:styleSheet xmlns:x="#{spreadsheet_ns}">
+           <x:numFmts count="1"><x:numFmt numFmtId="164" formatCode="mm/dd/yyyy"/></x:numFmts>
+           <x:cellXfs count="2"><x:xf numFmtId="0"/><x:xf numFmtId="164"/></x:cellXfs>
+         </x:styleSheet>
+         """},
+        {~c"xl/worksheets/sheet1.xml",
+         """
+         <x:worksheet xmlns:x="#{spreadsheet_ns}">
+           <x:sheetData>
+             <x:row r="1">
+               <x:c r="A1" t="inlineStr"><x:is><x:t>Date</x:t></x:is></x:c>
+             </x:row>
+             <x:row r="2"><x:c r="A2" s="1"><x:v>44927</x:v></x:c></x:row>
+           </x:sheetData>
+         </x:worksheet>
+         """}
+      ]
+
+      {:ok, {_name, xlsx}} = :zip.create(~c"prefixed.xlsx", entries, [:memory])
+
+      assert {:ok, package} =
+               XlsxReader.open(xlsx,
+                 source: :binary,
+                 supported_custom_formats: [{"mm/dd/yyyy", :date}]
+               )
+
+      assert XlsxReader.sheet_names(package) == ["Prefixed"]
+
+      assert {:ok, [["Date"], [~D[2023-01-01]]]} =
+               XlsxReader.sheet(package, "Prefixed", empty_rows: false)
+    end
   end
 
   describe "sheet_names/1" do
