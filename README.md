@@ -168,6 +168,7 @@ In order of appearance:
 - [rigzad](https://github.com/rigzad)
 - Emad Shaaban ([emadshaaban92](https://github.com/emadshaaban92))
 - Paweł Świątkowski ([katafrakt](https://github.com/katafrakt))
+- [adasauce](https://github.com/adasauce)
 
 ## License
 
