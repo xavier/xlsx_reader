@@ -5,7 +5,7 @@ defmodule XlsxReader.Parsers.WorksheetParser do
 
   @behaviour Saxy.Handler
 
-  alias XlsxReader.{Cell, CellReference, Conversion, Number}
+  alias XlsxReader.{Cell, CellReference, Conversion, FormulaReference, Number}
   alias XlsxReader.Parsers.Utils
 
   defmodule State do
@@ -147,13 +147,11 @@ defmodule XlsxReader.Parsers.WorksheetParser do
     type = Utils.get_attribute(attributes, "t")
     ref = Utils.get_attribute(attributes, "ref")
 
-    case {type, ref} do
-      {"shared", ref} when is_binary(ref) ->
-        string_index = Utils.get_attribute(attributes, "si")
-        {:ok, expect_shared_formula(state, string_index)}
-
-      _ ->
-        {:ok, expect_formula(state)}
+    if type == "shared" do
+      string_index = Utils.get_attribute(attributes, "si")
+      {:ok, expect_shared_formula(state, string_index, ref)}
+    else
+      {:ok, expect_formula(state)}
     end
   end
 
@@ -173,7 +171,7 @@ defmodule XlsxReader.Parsers.WorksheetParser do
 
   @impl Saxy.Handler
   def handle_event(:end_element, "f", %State{formula: nil} = state) do
-    formula = lookup_shared_formula(state, state.shared_formula_index)
+    formula = lookup_shared_formula(state)
     {:ok, store_formula(state, formula)}
   end
 
@@ -253,16 +251,15 @@ defmodule XlsxReader.Parsers.WorksheetParser do
     %{state | value: :expect_formula}
   end
 
-  defp expect_shared_formula(%State{} = state, string_index) do
-    index = String.to_integer(string_index)
-    shared_formulas = state.shared_formulas |> XlsxReader.Array.insert(index, nil)
+  defp expect_shared_formula(%State{} = state, string_index, ref) do
+    case Integer.parse(string_index || "") do
+      {index, ""} when index >= 0 ->
+        value = if is_binary(ref), do: :expect_shared_formula, else: :expect_shared_reference
+        %{state | value: value, shared_formula_index: index}
 
-    %{
-      state
-      | value: :expect_shared_formula,
-        shared_formulas: shared_formulas,
-        shared_formula_index: index
-    }
+      _ ->
+        expect_formula(state)
+    end
   end
 
   defp store_value(%State{} = state, value) do
@@ -273,10 +270,13 @@ defmodule XlsxReader.Parsers.WorksheetParser do
     %{state | formula: formula, value: nil}
   end
 
-  defp store_shared_formula(%State{} = state, index, formula) do
-    shared_formulas = state.shared_formulas |> XlsxReader.Array.insert(index, formula)
+  defp store_shared_formula(%State{cell_data_format: :cell} = state, index, formula) do
+    master = {formula, CellReference.parse(state.cell_ref)}
+    shared_formulas = XlsxReader.Array.insert(state.shared_formulas, index, master)
     %{state | shared_formulas: shared_formulas}
   end
+
+  defp store_shared_formula(%State{} = state, _index, _formula), do: state
 
   defp add_cell_to_row(%State{} = state) do
     %{
@@ -286,7 +286,8 @@ defmodule XlsxReader.Parsers.WorksheetParser do
         cell_style: nil,
         cell_type: nil,
         value: nil,
-        formula: nil
+        formula: nil,
+        shared_formula_index: nil
     }
   end
 
@@ -520,9 +521,18 @@ defmodule XlsxReader.Parsers.WorksheetParser do
     lookup_index(state.workbook.shared_strings, value)
   end
 
-  defp lookup_shared_formula(%State{} = state, index) do
-    state.shared_formulas |> XlsxReader.Array.lookup(index)
+  defp lookup_shared_formula(%State{cell_data_format: :cell, shared_formula_index: index} = state)
+       when is_integer(index) do
+    case XlsxReader.Array.lookup(state.shared_formulas, index) do
+      {formula, master} ->
+        FormulaReference.shift(formula, master, CellReference.parse(state.cell_ref))
+
+      nil ->
+        nil
+    end
   end
+
+  defp lookup_shared_formula(%State{}), do: nil
 
   defp lookup_index(nil, _string_index), do: nil
 
