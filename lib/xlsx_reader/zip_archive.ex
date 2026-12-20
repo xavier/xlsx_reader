@@ -83,6 +83,11 @@ defmodule XlsxReader.ZipArchive do
     [{:file_list, [String.to_charlist(file)]}, :memory]
   end
 
+  # OTP 29 wraps file positioning errors with the archive path and call details.
+  defp translate_zip_error({:error, {_path, {{:file, :position, _args}, :einval}}}) do
+    translate_zip_error({:error, :einval})
+  end
+
   defp translate_zip_error({:error, :enoent}) do
     {:error, "file not found"}
   end
