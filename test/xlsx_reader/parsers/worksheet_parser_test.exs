@@ -250,15 +250,48 @@ defmodule XlsxReader.Parsers.WorksheetParserTest do
       ],
       [
         %XlsxReader.Cell{value: "2", formula: nil, ref: "A2"},
-        %XlsxReader.Cell{value: "6", formula: "SUM(A1:A3)", ref: "B2"}
+        %XlsxReader.Cell{value: "6", formula: "SUM(A2:A4)", ref: "B2"}
       ],
       [
         %XlsxReader.Cell{value: "3", formula: nil, ref: "A3"},
-        %XlsxReader.Cell{value: "6", formula: "SUM(A1:A3)", ref: "B3"}
+        %XlsxReader.Cell{value: "6", formula: "SUM(A3:A5)", ref: "B3"}
       ]
     ]
 
     assert {:ok, expected} == WorksheetParser.parse(sheet_xml, workbook, cell_data_format: :cell)
+  end
+
+  test "shifts relative references from the master of each shared formula", %{workbook: workbook} do
+    formula =
+      ~S|LOG10(B2)+$B2+B$2+$B$2+'O''Brien A1'!B2+Table1[[#Data],[A1]]+"A1""B2"+1.23E+10+ΔA1|
+
+    shifted =
+      ~S|LOG10(C3)+$B3+C$2+$B$2+'O''Brien A1'!C3+Table1[[#Data],[A1]]+"A1""B2"+1.23E+10+ΔA1|
+
+    sheet_xml = """
+    <worksheet><sheetData>
+      <row r="1">
+        <c r="B1"><f t="shared" ref="B1:C2" si="0">#{formula}</f><v>11</v></c>
+        <c r="E1"><f t="shared" ref="E1:E2" si="1">SUM(E2:E5)</f></c>
+      </row>
+      <row r="2">
+        <c r="C2"><f t="shared" si="0"/><v>22</v></c>
+        <c r="E2"><f t="shared" si="1"/></c>
+      </row>
+    </sheetData></worksheet>
+    """
+
+    assert {:ok, rows} = WorksheetParser.parse(sheet_xml, workbook, cell_data_format: :cell)
+
+    assert for(
+             %Cell{ref: ref, formula: formula, value: value} <- List.flatten(rows),
+             do: {ref, formula, value}
+           ) == [
+             {"B1", formula, "11"},
+             {"E1", "SUM(E2:E5)", ""},
+             {"C2", shifted, "22"},
+             {"E2", "SUM(E3:E6)", ""}
+           ]
   end
 
   test "should return empty value when result of shared formulas is not set", %{
@@ -276,11 +309,11 @@ defmodule XlsxReader.Parsers.WorksheetParserTest do
       ],
       [
         %XlsxReader.Cell{value: "2", formula: nil, ref: "A2"},
-        %XlsxReader.Cell{value: "", formula: "SUM(A1:A3)", ref: "B2"}
+        %XlsxReader.Cell{value: "", formula: "SUM(A2:A4)", ref: "B2"}
       ],
       [
         %XlsxReader.Cell{value: "3", formula: nil, ref: "A3"},
-        %XlsxReader.Cell{value: "", formula: "SUM(A1:A3)", ref: "B3"}
+        %XlsxReader.Cell{value: "", formula: "SUM(A3:A5)", ref: "B3"}
       ]
     ]
 

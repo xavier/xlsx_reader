@@ -48,4 +48,61 @@ defmodule XlsxReader.CellReferenceTest do
       assert :error == CellReference.parse(42)
     end
   end
+
+  describe ".column_letters/1" do
+    test "formats a column number" do
+      assert "A" == CellReference.column_letters(1)
+      assert "Z" == CellReference.column_letters(26)
+      assert "AA" == CellReference.column_letters(27)
+      assert "ZZ" == CellReference.column_letters(702)
+      assert "AAA" == CellReference.column_letters(703)
+      assert "XFD" == CellReference.column_letters(16_384)
+    end
+  end
+
+  describe ".take_column/1 and .take_row/1" do
+    test "split a reference from the start of a binary" do
+      assert {"AB", "12"} == CellReference.take_column("AB12")
+      assert {"$ab", ":c"} == CellReference.take_column("$ab:c")
+      assert {"ABC", "D"} == CellReference.take_column("ABCD")
+      assert {"12", ")"} == CellReference.take_row("12)")
+      assert {"$1048576", ""} == CellReference.take_row("$1048576")
+      assert {"1234567", "8"} == CellReference.take_row("12345678")
+    end
+
+    test "return an error when there is no reference" do
+      assert :error == CellReference.take_column("1A")
+      assert :error == CellReference.take_column("$1")
+      assert :error == CellReference.take_column("")
+      assert :error == CellReference.take_row("01")
+      assert :error == CellReference.take_row("$A")
+      assert :error == CellReference.take_row("")
+    end
+  end
+
+  describe ".shift_column/2 and .shift_row/2" do
+    test "move relative references and keep their case" do
+      assert "C" == CellReference.shift_column("A", 2)
+      assert "c" == CellReference.shift_column("a", 2)
+      assert "7" == CellReference.shift_row("5", 2)
+    end
+
+    test "keep absolute references" do
+      assert "$A" == CellReference.shift_column("$A", 2)
+      assert "$5" == CellReference.shift_row("$5", 2)
+    end
+
+    test "return #REF! outside of the worksheet" do
+      assert "#REF!" == CellReference.shift_column("A", -1)
+      assert "#REF!" == CellReference.shift_column("XFD", 1)
+      assert "#REF!" == CellReference.shift_row("1", -1)
+      assert "#REF!" == CellReference.shift_row("1048576", 1)
+    end
+
+    test "do not treat names past the last column or row as references" do
+      assert :not_a_reference == CellReference.shift_column("XFE", 1)
+      assert :not_a_reference == CellReference.shift_column("$XFE", 1)
+      assert :not_a_reference == CellReference.shift_row("1048577", 1)
+    end
+  end
 end
