@@ -19,7 +19,8 @@ defmodule XlsxReader.Parsers.SharedStringsParser do
     defstruct current_string: nil,
               strings: [],
               expect_chars: false,
-              preserve_space: false
+              preserve_space: false,
+              phonetic_run: false
   end
 
   def parse(xml) do
@@ -42,6 +43,18 @@ defmodule XlsxReader.Parsers.SharedStringsParser do
   end
 
   @impl Saxy.Handler
+  def handle_event(:start_element, {"rPh", _attributes}, %State{} = state) do
+    # A phonetic run is a pronunciation hint shown above the text (ECMA-376 18.4.6).
+    # Its text is not part of the string.
+    {:ok, %{state | phonetic_run: true}}
+  end
+
+  @impl Saxy.Handler
+  def handle_event(:start_element, {"t", _attributes}, %State{phonetic_run: true} = state) do
+    {:ok, state}
+  end
+
+  @impl Saxy.Handler
   def handle_event(:start_element, {"t", attributes}, %State{} = state) do
     {:ok,
      %{
@@ -59,6 +72,11 @@ defmodule XlsxReader.Parsers.SharedStringsParser do
   @impl Saxy.Handler
   def handle_event(:end_element, "t", %State{} = state) do
     {:ok, %{state | expect_chars: false, preserve_space: false}}
+  end
+
+  @impl Saxy.Handler
+  def handle_event(:end_element, "rPh", %State{} = state) do
+    {:ok, %{state | phonetic_run: false}}
   end
 
   @impl Saxy.Handler

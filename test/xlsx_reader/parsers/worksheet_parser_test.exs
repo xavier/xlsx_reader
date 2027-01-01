@@ -120,6 +120,31 @@ defmodule XlsxReader.Parsers.WorksheetParserTest do
     assert expected == rows
   end
 
+  for prefix <- ["", "x:"], type_conversion <- [true, false] do
+    test "ignores phonetic runs in #{prefix}is inline strings, type_conversion: #{type_conversion}",
+         %{workbook: workbook} do
+      sheet_xml =
+        """
+        <worksheet><sheetData>
+          <row r="1">
+            <c r="A1" t="inlineStr"><is><t>東京</t><rPh sb="0" eb="2"><t>トウキョウ</t></rPh><phoneticPr fontId="1"/></is></c>
+            <c r="B1" t="inlineStr"><is><t>課長</t><rPh sb="0" eb="1"><t>カ</t></rPh><rPh sb="1" eb="2"><t>チョウ</t></rPh></is></c>
+            <c r="C1" t="inlineStr"><is><t>京都</t><rPh sb="0" eb="2"><t/></rPh></is></c>
+            <c r="D1" t="inlineStr"><is><t/><rPh sb="0" eb="1"><t>カ</t></rPh></is></c>
+            <c r="E1" t="inlineStr"><is><t>Plain</t></is></c>
+          </row>
+        </sheetData></worksheet>
+        """
+        |> String.replace(~r{<(/?)(\w)}, "<\\1#{unquote(prefix)}\\2")
+
+      assert {:ok, [["東京", "課長", "京都", :custom_blank, "Plain"]]} ==
+               WorksheetParser.parse(sheet_xml, workbook,
+                 type_conversion: unquote(type_conversion),
+                 blank_value: :custom_blank
+               )
+    end
+  end
+
   for empty_text <- ["<t/>", "<t></t>"], type_conversion <- [true, false] do
     describe "empty inline strings #{empty_text}, type_conversion: #{type_conversion}" do
       setup do

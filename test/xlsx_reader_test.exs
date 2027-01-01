@@ -210,6 +210,68 @@ defmodule XlsxReaderTest do
     end
   end
 
+  describe "phonetic runs" do
+    setup do
+      spreadsheet_ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+      relationship_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+      entries = [
+        {~c"[Content_Types].xml",
+         ~s(<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>)},
+        {~c"xl/workbook.xml",
+         """
+         <workbook xmlns="#{spreadsheet_ns}" xmlns:r="#{relationship_ns}">
+           <sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>
+         </workbook>
+         """},
+        {~c"xl/_rels/workbook.xml.rels",
+         """
+         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+           <Relationship Id="rId1" Type="#{relationship_ns}/worksheet" Target="worksheets/sheet1.xml"/>
+           <Relationship Id="rId2" Type="#{relationship_ns}/sharedStrings" Target="sharedStrings.xml"/>
+         </Relationships>
+         """},
+        {~c"xl/sharedStrings.xml",
+         """
+         <sst xmlns="#{spreadsheet_ns}" count="2" uniqueCount="2">
+           <si><t>東京</t><rPh sb="0" eb="2"><t>トウキョウ</t></rPh><phoneticPr fontId="1"/></si>
+           <si><t>駅</t><rPh sb="0" eb="1"><t>エキ</t></rPh><phoneticPr fontId="1"/></si>
+         </sst>
+         """},
+        {~c"xl/worksheets/sheet1.xml",
+         """
+         <worksheet xmlns="#{spreadsheet_ns}">
+           <sheetData>
+             <row r="1">
+               <c r="A1" t="s"><v>0</v></c>
+               <c r="B1" t="s"><v>1</v></c>
+               <c r="C1" t="inlineStr"><is><t>大阪</t><rPh sb="0" eb="2"><t>オオサカ</t></rPh></is></c>
+             </row>
+           </sheetData>
+         </worksheet>
+         """}
+      ]
+
+      {:ok, {_name, xlsx}} = :zip.create(~c"phonetic.xlsx", entries, [:memory])
+      {:ok, package} = XlsxReader.open(xlsx, source: :binary)
+
+      {:ok, %{package: package}}
+    end
+
+    test "sheet/3 returns the text without its phonetic hints", %{package: package} do
+      assert {:ok, [["東京", "駅", "大阪"]]} == XlsxReader.sheet(package, "Sheet1")
+
+      assert {:ok, [["東京", "駅", "大阪"]]} ==
+               XlsxReader.sheet(package, "Sheet1", type_conversion: false)
+    end
+
+    test "cells hold the text without its phonetic hints", %{package: package} do
+      assert {:ok, [cells]} = XlsxReader.sheet(package, "Sheet1", cell_data_format: :cell)
+
+      assert ["東京", "駅", "大阪"] == Enum.map(cells, & &1.value)
+    end
+  end
+
   describe "sheets/2" do
     setup do
       {:ok, package} = XlsxReader.open(TestFixtures.path("test.xlsx"))

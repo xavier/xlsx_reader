@@ -63,4 +63,20 @@ defmodule XlsxReader.Parsers.SharedStringsParserTest do
 
     assert {:ok, expected} == SharedStringsParser.parse(shared_strings_xml)
   end
+
+  test "ignores phonetic runs" do
+    shared_strings_xml = TestFixtures.read!("xml/sharedStringsWithPhoneticRuns.xml")
+
+    expected =
+      Array.from_list([
+        "東京",
+        "課長",
+        "東京タワー",
+        "大阪 ",
+        "京都",
+        "Plain"
+      ])
+
+    assert {:ok, expected} == SharedStringsParser.parse(shared_strings_xml)
+  end
 end
