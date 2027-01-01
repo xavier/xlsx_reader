@@ -30,6 +30,7 @@ defmodule XlsxReader.Parsers.WorksheetParser do
               formula: nil,
               shared_formula_index: nil,
               shared_formulas: :array.new(),
+              phonetic_run: false,
               type_conversion: nil,
               blank_value: nil,
               empty_rows: nil,
@@ -134,6 +135,16 @@ defmodule XlsxReader.Parsers.WorksheetParser do
     {:ok, expect_value(state)}
   end
 
+  def handle_event(:start_element, {"rPh", _attributes}, %State{} = state) do
+    # A phonetic run is a pronunciation hint shown above the text (ECMA-376 18.4.6).
+    # Its text is not part of the inline string.
+    {:ok, %{state | phonetic_run: true}}
+  end
+
+  def handle_event(:start_element, {"t", _attributes}, %State{phonetic_run: true} = state) do
+    {:ok, state}
+  end
+
   def handle_event(:start_element, {"t", _attributes}, %State{} = state) do
     {:ok, expect_value(state)}
   end
@@ -170,6 +181,11 @@ defmodule XlsxReader.Parsers.WorksheetParser do
   @impl Saxy.Handler
   def handle_event(:end_element, "c", %State{} = state) do
     {:ok, add_cell_to_row(state)}
+  end
+
+  @impl Saxy.Handler
+  def handle_event(:end_element, "rPh", %State{} = state) do
+    {:ok, %{state | phonetic_run: false}}
   end
 
   @impl Saxy.Handler

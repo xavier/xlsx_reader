@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst count="6" uniqueCount="6" xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <si>
+    <t>東京</t>
+    <rPh sb="0" eb="2">
+      <t>トウキョウ</t>
+    </rPh>
+    <phoneticPr fontId="1"/>
+  </si>
+  <si>
+    <t>課長</t>
+    <rPh sb="0" eb="1">
+      <t>カ</t>
+    </rPh>
+    <rPh sb="1" eb="2">
+      <t>チョウ</t>
+    </rPh>
+    <phoneticPr fontId="1"/>
+  </si>
+  <si>
+    <r>
+      <t>東京</t>
+    </r>
+    <r>
+      <rPr>
+        <b/>
+        <sz val="11"/>
+        <rFont val="Calibri"/>
+      </rPr>
+      <t>タワー</t>
+    </r>
+    <rPh sb="0" eb="2">
+      <t>トウキョウ</t>
+    </rPh>
+    <phoneticPr fontId="1"/>
+  </si>
+  <si>
+    <t xml:space="preserve">大阪 </t>
+    <rPh sb="0" eb="2">
+      <t xml:space="preserve">オオサカ </t>
+    </rPh>
+    <phoneticPr fontId="1"/>
+  </si>
+  <si>
+    <t>京都</t>
+    <rPh sb="0" eb="2">
+      <t/>
+    </rPh>
+  </si>
+  <si>
+    <t>Plain</t>
+  </si>
+</sst>
